@@ -1,6 +1,3 @@
-!pip install -q langchain langchain-groq langgraph chromadb \
-langchain-huggingface sentence-transformers pydantic pandas
-
 import os
 import re
 import secrets
