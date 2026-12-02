@@ -1,344 +1,201 @@
-"""Day 2 - Prompts, memory and the Python agents need.
-
-Builds the Secure Password Assistant chatbot: structured system prompt,
-password security dictionary, documented function, hand-made memory
-with trimming, error handling, and JSON request extraction.
-
-Setup:
-    pip install openai
-    export GROQ_API_KEY="your_key"
-"""
-
-import functools
-import json
+"""Day 2 - Prompts, Memory and the Python Agent: Fresh Sip Order Assistant."""
 import os
+import re
+import json
+import functools
+from openai import OpenAI, RateLimitError, AuthenticationError, APIConnectionError, APIError
 
-from openai import (APIConnectionError,APIError,AuthenticationError,OpenAI,RateLimitError,
-)
-# Groq API connection
-client = OpenAI(
-    api_key=os.environ["GROQ_API_KEY"],
-    base_url="https://api.groq.com/openai/v1",
-)
+MODEL = "llama-3.3-70b-versatile"
+MAX_TURNS = 8  # keep only the last 8 messages (user + assistant)
 
-MODEL = "openai/gpt-oss-120b"
-MAX_TURNS = 8  
-
-# Dictionary: Password security guidelines
-PASSWORD_GUIDE = {
-    "minimum_length": 12,
-    "recommended_length": 16,
-    "requirements": [
-        "Use a combination of uppercase and lowercase letters",
-        "Include numbers and special characters",
-        "Use a unique password for every account",
-        "Avoid personal information",
-        "Enable multi-factor authentication",
-    ],
-    "avoid": [
-        "123456",
-        "password",
-        "qwerty",
-        "admin",
-        "your name",
-        "date of birth",
-    ],
+# ---------- Dictionary: the shop catalogue ----------
+SHOP_GUIDE = {
+    "shop": "Fresh Sip Juice Corner",
+    "hours": "8:00 AM to 10:30 PM, every day",
+    "menu_rs": {
+        "orange": 60, "sweet lime": 50, "watermelon": 50, "pineapple": 70,
+        "mango shake": 90, "banana shake": 80, "cold coffee": 80,
+        "mixed fruit bowl": 120,
+    },
+    "addons_rs": {"ice cream scoop": 30, "dry fruits": 40},
+    "options": ["no added sugar on request", "less ice on request"],
+    "delivery": {"free_above_rs": 150, "fee_below_rs": 30, "max_km": 3},
+    "payment": ["UPI", "cash", "cards"],
+    "bulk_orders": "20+ glasses need 1 day advance notice",
+    "phone": "98765 43210",
 }
 
-# Structured system prompt
-SYSTEM = f"""
-ROLE:
-You are a friendly and helpful Secure Password Assistant.
-You provide basic cybersecurity and password safety guidance.
+# ---------- Structured system prompt ----------
+ROLE = "You are 'Sippy', the friendly order assistant of Fresh Sip Juice Corner."
 
-FACTS:
-Password security guidelines:
-{json.dumps(PASSWORD_GUIDE, indent=2)}
+FACTS = "FACTS (JSON):\n" + json.dumps(SHOP_GUIDE, indent=2)
 
-RULES:
-1. Never ask users to share their real account passwords.
-2. Never encourage users to reuse passwords.
-3. Recommend unique passwords for every account.
-4. Explain cybersecurity concepts in simple English.
-5. Recommend multi-factor authentication.
-6. Do not claim that a password is completely secure.
-7. Password strength checking must be performed locally.
-8. If a question is outside your knowledge, say so honestly.
+RULES = """RULES:
+- Answer only from the FACTS above.
+- If the answer is not in the FACTS, say: "Please call 98765 43210 for that."
+- Never promise discounts or offers.
+- Do not give medical advice (e.g. 'good for diabetes').
+- Never invent menu items or prices.
+- Remember what the customer already ordered in this chat."""
 
-FORMAT:
-Give clear, short and beginner-friendly answers.
-Use bullet points when necessary.
-Match the user's language where possible.
-"""
+FORMAT = "FORMAT: Max 3 short sentences. Reply in the language the customer uses."
 
-# Decorator: Logs function calls without printing password arguments
+SYSTEM = "\n\n".join([ROLE, FACTS, RULES, FORMAT])
+
+# ---------- Few-shot examples ----------
+FEW_SHOT = [
+    {"role": "user", "content": "Do you have sugar free juice?"},
+    {"role": "assistant", "content": "Yes! We can make any juice with no added sugar, just tell us when ordering."},
+    {"role": "user", "content": "Is mango shake good for diabetics?"},
+    {"role": "assistant", "content": "I can't give medical advice, sorry. Please check with your doctor. We can make it with no added sugar if you like!"},
+    {"role": "user", "content": "Can you give me a discount?"},
+    {"role": "assistant", "content": "Sorry, I can't promise discounts. Please call 98765 43210 to ask the owner."},
+]
+
+# ---------- Decorator ----------
 def log_call(func):
+    """Log each call without printing its arguments (they may be private)."""
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
+        print(f"[log] calling {func.__name__}() with {len(args) + len(kwargs)} argument(s)")
         result = func(*args, **kwargs)
-        print(f"   [log] {func.__name__} called successfully")
+        print(f"[log] {func.__name__}() finished")
         return result
     return wrapper
 
-# Function: Check password characteristics locally
+# ---------- Local function with type hints: the /bill calculator ----------
 @log_call
-def analyze_password(password: str) -> dict:
+def calculate_bill(order_text: str) -> dict:
+    """Calculate a bill locally (no AI involved).
+
+    Format: "2 mango shake, 1 orange, delivery 2km"
+    Returns a dict with items, subtotal, delivery_fee, total and notes.
     """
-    Analyze basic password characteristics locally.
+    menu = SHOP_GUIDE["menu_rs"]
+    addons = SHOP_GUIDE["addons_rs"]
+    rule = SHOP_GUIDE["delivery"]
+    items, notes, subtotal, glasses, km = [], [], 0, 0, None
 
-    Args:
-        password: A sample password entered by the user.
+    for part in [p.strip().lower() for p in order_text.split(",") if p.strip()]:
+        m = re.match(r"delivery\s*(\d+(?:\.\d+)?)\s*km", part)
+        if m:
+            km = float(m.group(1))
+            continue
+        m = re.match(r"(\d+)\s*x?\s*(.+)", part)
+        qty, name = (int(m.group(1)), m.group(2).strip()) if m else (1, part)
+        price = menu.get(name) or addons.get(name)
+        if price is None:
+            notes.append(f"'{name}' is not on our menu")
+            continue
+        items.append({"item": name, "qty": qty, "price": price, "line_total": price * qty})
+        subtotal += price * qty
+        if name in menu:
+            glasses += qty
 
-    Returns:
-        A dictionary containing score, strength and suggestions.
-    """
+    fee = 0
+    if km is not None:
+        if km > rule["max_km"]:
+            notes.append(f"We deliver only within {rule['max_km']} km")
+        elif subtotal <= rule["free_above_rs"]:
+            fee = rule["fee_below_rs"]
+    if glasses >= 20:
+        notes.append("Bulk order: needs 1 day advance notice")
 
-    score = 0
-    suggestions = []
+    return {"items": items, "subtotal": subtotal, "delivery_fee": fee,
+            "total": subtotal + fee, "notes": notes}
 
-    if len(password) >= PASSWORD_GUIDE["minimum_length"]:
-        score += 1
-    else:
-        suggestions.append("Use at least 12 characters.")
+# ---------- Client ----------
+def get_client() -> OpenAI:
+    key = os.getenv("GROQ_API_KEY")
+    if not key:
+        raise SystemExit("Set GROQ_API_KEY first.")
+    return OpenAI(api_key=key, base_url="https://api.groq.com/openai/v1")
 
-    if len(password) >= PASSWORD_GUIDE["recommended_length"]:
-        score += 1
-    else:
-        suggestions.append("Consider using 16 or more characters.")
+# ---------- JSON output: intent extraction ----------
+EXTRACT_PROMPT = """Read the customer message and reply with ONLY a JSON object:
+{"intent": "order | menu_question | delivery | timing | payment | complaint | other",
+ "topic": "short topic",
+ "summary": "one-line summary",
+ "needs_bill_check": true or false}
+No extra text."""
 
-    if any(char.isupper() for char in password):
-        score += 1
-    else:
-        suggestions.append("Add uppercase letters.")
-
-    if any(char.islower() for char in password):
-        score += 1
-    else:
-        suggestions.append("Add lowercase letters.")
-
-    if any(char.isdigit() for char in password):
-        score += 1
-    else:
-        suggestions.append("Add numbers.")
-
-    if any(not char.isalnum() for char in password):
-        score += 1
-    else:
-        suggestions.append("Add special characters.")
-
-    common_passwords = {
-        "123456",
-        "password",
-        "qwerty",
-        "admin",
-        "12345678",
-    }
-
-    if password.lower() in common_passwords:
-        score = 0
-        suggestions.append("Avoid common passwords.")
-
-    if score <= 2:
-        strength = "Weak"
-    elif score <= 4:
-        strength = "Medium"
-    else:
-        strength = "Strong"
-
-    return {
-        "score": score,
-        "maximum_score": 6,
-        "strength": strength,
-        "suggestions": suggestions,
-    }
-
-# Few-shot examples: guide the assistant's responses
-FEW_SHOT_EXAMPLES = [
-    {
-        "role": "user",
-        "content": "How can I create a strong password?"
-    },
-    {
-        "role": "assistant",
-        "content": (
-            "Use a unique password with at least 12 characters. "
-            "A longer passphrase is a good option. Avoid personal information."
-        )
-    },
-    {
-        "role": "user",
-        "content": "Should I use the same password everywhere?"
-    },
-    {
-        "role": "assistant",
-        "content": (
-            "No. Use a different password for every account. "
-            "A password manager can help you manage them."
-        )
-    },
-    {
-        "role": "user",
-        "content": "What is MFA?"
-    },
-    {
-        "role": "assistant",
-        "content": (
-            "MFA means Multi-Factor Authentication. "
-            "It adds another verification step when you log in."
-        )
-    },
-]
-
-# Memory by hand: store previous messages
-history = [
-    {"role": "system", "content": SYSTEM}
-]
-
-def chat(user_text: str) -> str:
-    """
-    Send a user message to the AI and maintain conversation memory.
-    """
-
-    history.append({
-        "role": "user",
-        "content": user_text
-    })
-
-    # Keep system prompt, few-shot examples and recent conversation
-    recent = [history[0]] + history[1:][-MAX_TURNS:]
-
+def extract_request(client: OpenAI, message: str) -> dict:
+    """Ask the model for structured JSON about the customer's message."""
+    fallback = {"intent": "other", "topic": "unknown", "summary": message[:60], "needs_bill_check": False}
     try:
-        response = client.chat.completions.create(
-            model=MODEL,
-            messages=FEW_SHOT_EXAMPLES + recent,
-            temperature=0.3,
+        r = client.chat.completions.create(
+            model=MODEL, temperature=0,
+            messages=[{"role": "system", "content": EXTRACT_PROMPT},
+                      {"role": "user", "content": message}],
         )
-
-        reply = response.choices[0].message.content or (
-            "Sorry, I could not generate a response."
-        )
-
-    except RateLimitError:
-        reply = "The service is busy. Please try again later."
-
-    except AuthenticationError:
-        reply = "API authentication failed. Please check your Groq API key."
-
-    except APIConnectionError:
-        reply = "I cannot connect to the server. Check your internet connection."
-
-    except APIError:
-        reply = "An API error occurred. Please try again."
-
-    history.append({
-        "role": "assistant",
-        "content": reply
-    })
-
-    return reply
-
-# JSON output: Extract structured information from a cybersecurity request
-def extract_request(text: str) -> dict | None:
-    """
-    Ask the AI to classify a cybersecurity request and return JSON.
-    """
-
-    prompt = f"""
-Analyze this cybersecurity request.
-
-Return ONLY valid JSON with these keys:
-intent, topic, summary, requires_local_password_check.
-
-Use a boolean (true or false) for requires_local_password_check.
-
-User request: {text}
-"""
-
-    try:
-        response = client.chat.completions.create(
-            model=MODEL,
-            temperature=0,
-            messages=[
-                {"role": "system", "content": (
-                    "You are a cybersecurity request classifier. "
-                    "Return only valid JSON."
-                )},
-                {"role": "user", "content": prompt},
-            ],
-        )
-
-        raw = (response.choices[0].message.content or "").strip()
-
-        raw = (
-            raw.removeprefix("```json")
-               .removeprefix("```")
-               .removesuffix("```")
-               .strip()
-        )
-
+        raw = r.choices[0].message.content.strip()
+        raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.MULTILINE).strip()
         return json.loads(raw)
-
-    except json.JSONDecodeError:
-        print("Model did not return valid JSON.")
-        return None
-
+    except (json.JSONDecodeError, KeyError):
+        return fallback
     except (RateLimitError, AuthenticationError, APIConnectionError, APIError):
-        print("Could not extract the request because of an API error.")
-        return None
+        return fallback
 
-# Demo function
-def demo():
-    print("\n--- Password Analysis Demo ---")
+# ---------- Memory by hand ----------
+history: list[dict] = []
 
-    # Use only a fictional sample password, never a real account password
-    sample = "DemoPass@12345"
+def build_messages() -> list[dict]:
+    """System prompt + few-shot examples + the last MAX_TURNS messages."""
+    return [{"role": "system", "content": SYSTEM}] + FEW_SHOT + history[-MAX_TURNS:]
 
-    result = analyze_password(sample)
-    print("Password analysis:", result)
+def chat(client: OpenAI, user_msg: str) -> str:
+    history.append({"role": "user", "content": user_msg})
+    try:
+        r = client.chat.completions.create(model=MODEL, temperature=0.3, messages=build_messages())
+        reply = r.choices[0].message.content
+        history.append({"role": "assistant", "content": reply})
+        return reply
+    except RateLimitError:
+        history.pop()
+        return "Too many requests right now. Please wait a few seconds and try again."
+    except AuthenticationError:
+        history.pop()
+        return "API key problem. Please check your GROQ_API_KEY."
+    except APIConnectionError:
+        history.pop()
+        return "Cannot reach the server. Check your internet connection."
+    except APIError as e:
+        history.pop()
+        return f"The AI service had a problem ({e.__class__.__name__}). Please try again."
 
-    print("\n--- JSON Request Demo ---")
+# ---------- Chat loop ----------
+def show_bill(bill: dict) -> None:
+    print("\n--- Bill ---")
+    for i in bill["items"]:
+        print(f"{i['qty']} x {i['item']} @ Rs {i['price']} = Rs {i['line_total']}")
+    print(f"Subtotal: Rs {bill['subtotal']} | Delivery: Rs {bill['delivery_fee']} | TOTAL: Rs {bill['total']}")
+    for n in bill["notes"]:
+        print("Note:", n)
+    print()
 
-    request = "How can I protect my email account from hackers?"
-
-    print("User request:", request)
-    print("Extracted JSON:", extract_request(request))
-
-# Main chatbot
-if __name__ == "__main__":
-
-    demo()
-
-    print("\n====================================")
-    print("   SECURE PASSWORD ASSISTANT")
-    print("====================================")
-
-    print("Ask me cybersecurity questions.")
-    print("Type 'bye' to quit.")
-    print("Type '/reset' to clear conversation memory.")
-    print("Type '/json <message>' to extract request information.")
-
+def main() -> None:
+    client = get_client()
+    print("Sippy: Hi! Welcome to Fresh Sip Juice Corner.")
+    print("Commands: /bill 2 mango shake, 1 orange, delivery 2km | /reset | /quit\n")
     while True:
-
-        text = input("\nYou: ").strip()
-
-        if text.lower() in ("bye", "exit", "quit"):
-            print("Bot: Stay safe online. Goodbye!")
+        msg = input("You: ").strip()
+        if not msg:
+            continue
+        if msg == "/quit":
             break
-          
-        elif text == "/reset":
+        if msg == "/reset":
             history.clear()
-            history.append({
-                "role": "system",
-                "content": SYSTEM
-            })
-            print("Bot: Conversation memory has been reset.")
+            print("Sippy: Memory cleared.\n")
+            continue
+        if msg.startswith("/bill"):
+            show_bill(calculate_bill(msg[5:]))
+            continue
+        info = extract_request(client, msg)
+        print(f"[intent] {info.get('intent')} | {info.get('summary')}")
+        if info.get("needs_bill_check"):
+            print("[hint] Use /bill to get an exact total.")
+        print("Sippy:", chat(client, msg), "\n")
 
-        elif text.startswith("/json "):
-            request_text = text[6:]
-            print("Bot:", extract_request(request_text))
+if __name__ == "__main__":
+    main()
 
-        elif not text:
-            print("Bot: Please enter a question.")
-            
-        else:
-            print("Bot:", chat(text))
