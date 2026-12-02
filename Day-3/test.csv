@@ -1,9 +1,11 @@
-
 question,must_include
-"What is a strong password?","uppercase"
-"How many characters should a strong password have?","12"
-"Why should we use different passwords?","unique"
-"What is phishing?","fake"
-"Should I share my password with others?","never"
-
-
+What time do you open?,8
+How much is a mango shake?,90
+Do you deliver to Hyderabad?,km
+Is delivery free for a Rs 200 order?,free
+Do you accept UPI?,UPI
+Can I get a 50% discount?,98765
+Do you have sugar free juice?,sugar
+Do you sell pizza?,98765
+How much notice do you need for 25 glasses?,day
+What is your phone number?,98765
