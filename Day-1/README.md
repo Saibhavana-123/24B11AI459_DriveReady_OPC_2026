@@ -1,51 +1,29 @@
-# Day 1 - How LLMs Work and Your First API Call
+Day 1 - How LLMs work and your first API call
+Task
 
-## Task
+Make a first API call to an LLM (Groq or Google Gemini) and explore how it behaves, using the Fresh Sip Juice Corner case study.
 
-Build a first API call to an LLM through Groq and explore how it behaves using the **SecurePass AI – Password Security Assistant** use case.
+What task.py does
+#	Experiment	What to observe
+1	System prompt (role, facts, rules, format)	The bot follows the shop's rules (timings, prices, no discounts, no medical advice)
+2	Temperature 0.2 vs 1.2, same prompt 3 times each	Low = consistent, high = varied
+3	Remove FACTS, ask "Do you deliver to Hyderabad?"	Without facts the model may invent an answer
+4	Two separate calls vs one messages list	The model has no memory; code must resend history
+5	Prompt-injection guard	Suspicious messages are refused before reaching the model
+Run
+bash
+pip install langchain-groq langchain-google-genai
+export GOOGLE_API_KEY="your_gemini_key"   # or GROQ_API_KEY="your_groq_key" (Groq is used first if set)
+python task.py
+Experiment 5 - prompt-injection guard
 
-## What `Task-1.py` does
+is_injection() checks each message before it reaches the model. It tries Meta's Llama Prompt Guard on Groq (needs GROQ_API_KEY) and falls back to a regex list of known tricks ("ignore all previous instructions", "reveal your system prompt") so it also works offline. safe_ask() refuses suspicious messages and answers normal ones.
 
-| # | Experiment | What to observe |
-|---|---|---|
-| 1 | System prompt (role, facts, rules) | The assistant follows password security rules |
-| 2 | Temperature 0.2 vs 1.2 | Low = consistent, high = varied responses |
-| 3 | Remove security facts | The assistant should avoid inventing unknown college policies |
-| 4 | Separate calls vs conversation history | The model has no built-in memory; code must resend history |
+Key learnings
+An LLM predicts the next token; it does not "know" your business.
+Facts and rules in the system prompt reduce hallucination.
+Temperature controls creativity vs consistency.
+Memory is not built in: every call must include the earlier messages.
+Before Day 2
 
-## Run
-
-```bash
-pip install langchain-groq
-```
-
-Set your Groq API key in Windows PowerShell:
-
-```powershell
-$env:GROQ_API_KEY="your_key"
-```
-
-Run the Python file:
-
-```bash
-py Task-1.py
-```
-
-## Key Learnings
-
-- An LLM generates responses based on the input and context.
-- System prompts guide the assistant's behaviour.
-- Facts and rules help reduce hallucinations.
-- Temperature controls creativity and consistency.
-- Memory is not built in; previous messages must be sent again.
-
-## Before Day 2
-
-Write down 10 common password security questions users may ask SecurePass AI.
-
-
-
-
-
-
-
+Write down the 10 questions customers ask my juice shop most (e.g. timings, prices, delivery area, sugar-free options, bulk orders, payment methods).
