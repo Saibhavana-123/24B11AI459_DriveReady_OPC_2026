@@ -1,67 +1,62 @@
-# Day 5 - Memory and RAG: An AI Agent That Remembers and Looks Up Password Security Information
-
-## Project: SecurePass AI – An Intelligent Password Security Assistant
+# Day 5 - Memory and RAG: an agent that remembers and looks things up
 
 ## Task
+Finish the complete single Fresh Sip agent: tools + memory + knowledge + tests. Also build a small RAG system over a PDF.
 
-Complete the SecurePass AI agent by integrating tools, conversation memory, cybersecurity knowledge, and automated tests. Also build a small RAG system over a PDF containing password-security information.
+## Part 1 - task.py (Fresh Sip agent)
+- **Knowledge (RAG):** 16 shop FAQs stored in a ChromaDB collection, one fact per chunk.
+- **`search_faq` tool:** searches by meaning, so "Can you send a juice to my house?" finds the delivery fact.
+- **Memory:** `InMemorySaver` checkpointer, one `thread_id` per customer. A second thread does not know the first customer's name.
+- **Rules in the prompt:** answer policy questions only from `search_faq`; otherwise say "I'll check with the owner."
+- **Tools reused from Day 4:** `get_price`, `is_open`, `log_order` (in `shop_tools.py`, with the Pydantic `Order` check and `orders.csv` / Google Sheets).
+- **Tests:** `test.csv` has the earlier questions plus the new FAQ ones. `run_tests()` uses a fresh thread per question, checks the answer and whether a row was saved, and prints the pass rate (target: 80% or more).
 
-## Part 1 - `task.py` (SecurePass AI Agent)
+```bash
+pip install -U langchain langchain-groq langchain-google-genai langgraph chromadb pydantic
+export GROQ_API_KEY="your_groq_key"       # or GOOGLE_API_KEY="your_gemini_key" (Groq is used first if set)
+python task.py
+```
 
-- **Knowledge (RAG):** Store 12 password-security FAQs in a ChromaDB collection, with one security fact per chunk.
+## Part 2 - rag_pdf.py (RAG over Fresh_Sip_Guide.pdf)
+Pipeline: read PDF (OCR fallback for scanned pages) -> chunk (500 characters, 100 overlap) -> embed with `all-MiniLM-L6-v2` (384 dimensions) -> FAISS index -> retrieve top 3 chunks -> a model (Groq or Gemini) answers only from that context, or says "The answer is not available in the PDF."
 
-- **`search_faq` tool:** Create a semantic search tool that retrieves relevant password-security information from ChromaDB.
+```bash
+pip install pymupdf sentence-transformers faiss-cpu numpy openai
+export GROQ_API_KEY="your_groq_key"       # or GOOGLE_API_KEY="your_gemini_key"
+python make_sample_pdf.py                  # creates Fresh_Sip_Guide.pdf (or use your own PDF)
+python rag_pdf.py                          # or: python rag_pdf.py your_file.pdf
+```
 
-  Example: If the user asks, "Someone is trying to steal my login details. What should I do?", the tool should retrieve information about phishing attacks.
+Sample questions to try:
+- How much is a mango shake?
+- How long does delivery take?
+- What should I do if my juice spills during delivery?
+- Who is the owner? (not in the PDF, so it should refuse)
+- Do you serve pizza? (not in the PDF, so it should refuse)
 
-- **Memory:** Use LangGraph's `InMemorySaver` checkpointer to remember conversations.
+Try the same question in two different phrasings ("Can you bring it to my house?" vs "Do you deliver?"). If one is answered and the other is "not available", you have seen how phrasing and chunking affect retrieval, which is one of RAG's limits.
 
-  Each user should have a separate `thread_id`.
+## Key learnings
+- Three kinds of memory: conversation (threads), customer (the sheet), knowledge (the vector database).
+- Do not put everything in the prompt: search first, send only what is relevant.
+- Embeddings turn text into numbers; similar meaning means nearby numbers.
+- One idea per chunk, with a small overlap, keeps retrieval accurate.
+- RAG = retrieve -> augment -> generate, and "not found" is an acceptable answer.
 
-  This demonstrates that different users have separate conversation memories.
-
-- **Security Rules in the Prompt:**
-  - Answer password-security knowledge questions using the `search_faq` tool.
-  - Never ask users to share their real passwords, OTPs, or recovery codes.
-  - Never store actual passwords in conversation memory.
-  - Never guarantee that an account is 100% secure.
-  - For questions about unknown organizational or college password policies, say: "I'll check with the security administrator."
-  - Provide safe and defensive cybersecurity guidance only.
-
-- **Tests:** Create a `test.csv` file containing Day 3 questions along with additional Day 5 questions.
-
-  Implement `run_tests()` to execute each question using a fresh thread and calculate the overall pass percentage.
-
-  **Target pass rate: 80% or higher.**
-
-## Part 2 - `rag_pdf.py` (RAG Over a Cybersecurity PDF)
-
-Build a small Retrieval-Augmented Generation (RAG) system using a PDF named `Password_Security_Guide.pdf`.
-
-**Pipeline:**
-
-1. Read the PDF using PyMuPDF.
-2. Use OCR as a fallback for scanned PDF pages.
-3. Split the extracted text into chunks of 500 characters with 100 characters of overlap.
-4. Generate embeddings using `all-MiniLM-L6-v2` (384 dimensions).
-5. Store embeddings in a FAISS vector index.
-6. Retrieve the top 3 relevant chunks for each question.
-7. Send the retrieved context to a Groq LLM.
-8. Generate answers using only the information available in the retrieved PDF context.
-9. If the answer is not available, respond: "The answer is not available in the PDF."
-
-## Key Learnings
-
-1. **Conversation Memory:** Remembers previous messages using thread-based memory.
-2. **Knowledge Memory:** Stores password-security information in a vector database.
-3. **User Separation:** Different users have independent conversation threads.
-4. **Semantic Search:** Finds information based on meaning rather than exact keywords.
-5. **Embeddings:** Convert text into numerical vectors so similar meanings can be compared.
-6. **Vector Database:** ChromaDB stores and retrieves relevant cybersecurity knowledge.
-7. **RAG:** Retrieves relevant information, adds it to the prompt, and generates an answer.
-8. **FAISS:** Helps find relevant PDF text chunks efficiently.
-9. **Responsible AI:** The agent should admit when information is unavailable instead of inventing security policies.
+## Test results
+| Run | Pass rate |
+|-----|-----------|
+| 1 | fill in after running |
+| 2 | fill in after changing one thing |
 
 ## Before Day 6
-
-Draw the workflow of SecurePass AI on paper.
+Draw on paper the steps Fresh Sip follows for one customer request. Starter example (an order):
+1. Customer sends a message (WhatsApp / chat).
+2. Is the shop open? (`is_open`)
+3. What do they want, and is it on the menu? (`get_price`)
+4. Missing name, phone, quantity, pickup or delivery? Ask.
+5. If delivery: is it within 3 km?
+6. Calculate the total (item + delivery fee).
+7. Save the order (`log_order`) and confirm.
+8. Owner prepares the order; customer is told when it is ready.
+Mark which steps are plain code, which need the LLM, and where a human (the owner) must step in.
