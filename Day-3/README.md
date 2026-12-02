@@ -1,58 +1,46 @@
-# Day 3 - Your First Agent: Secure Password Assistant
+# Day 3 - Your first agent: what an agent is, and LangChain
 
 ## Task
+Rebuild the Fresh Sip Juice Corner assistant with LangChain, give it memory, and test it with a CSV file.
 
-Rebuild the Secure Password Assistant using LangChain, add conversation memory, and test it with a CSV file.
-
-## What `task.py` does
-
-1. **LangChain chain**: `ChatPromptTemplate | ChatGroq | StrOutputParser`.
-2. **Memory**: `MessagesPlaceholder("history")` and an `ask()` function to remember previous conversations.
-3. **Password Security Guidance**: Explains strong passwords, password length, phishing, and password safety.
-4. **Tests**: `run_tests()` reads `test.csv` (`question`, `must_include`), checks responses, and prints the pass rate.
-5. **Agent sneak peek**: `create_agent(model, tools=[], system_prompt=SYSTEM)` creates a basic AI agent without tools.
+## What task.py does
+- **LangChain chain:** `ChatPromptTemplate | llm | StrOutputParser` (llm = Groq or Gemini via `make_llm`).
+- **Memory:** `MessagesPlaceholder("history")` plus an `ask()` function that stores each turn.
+- **Tests:** `run_tests()` reads `test.csv` (question, must_include), checks each answer and prints a pass rate. Use `|` to require several words, e.g. `free|150`.
+- **Agent sneak peek:** `create_agent(model, tools=[], system_prompt=SYSTEM)`. Tools will be added on Day 4.
 
 ## Run
-
 ```bash
-pip install langchain langchain-groq
-export GROQ_API_KEY="your_key"
+pip install langchain langchain-groq langchain-google-genai
+export GROQ_API_KEY="your_groq_key"        # or GOOGLE_API_KEY="your_gemini_key" (Groq is used first if set)
 python task.py
+TEMPERATURE=1.0 python task.py             # Mac/Linux, for the temperature runs
+$env:TEMPERATURE="1.0"; python task.py     # Windows PowerShell
 ```
 
 ## Results
-
 | Run | Prompt change | Temperature | Pass rate |
-|---|---|---|---|
-| 1 | Baseline | 0.3 | *Fill in* |
-| 2 | Improved security instructions | 0.3 | *Fill in* |
-| 3 | Baseline | 1.0 | *Fill in* |
-| 4 | Baseline | 1.0 | *Fill in* |
+|-----|---------------|-------------|-----------|
+| 1 | baseline | 0.3 | fill in |
+| 2 | one change (e.g. add a rule about sugar-free) | 0.3 | fill in |
+| 3 | baseline | 1.0 | fill in |
+| 4 | baseline | 1.0 | fill in |
 
-## Agent or not? (My Use Case)
+## Agent or not? (my jobs)
+| Job | Type (plain code / one LLM call / agent) |
+|-----|------------------------------------------|
+| Total price of an order | plain code |
+| Reply to "do you make sugar-free mango shake?" | one LLM call |
+| Take an order, check stock, calculate bill, log it, confirm | agent |
+| Show today's opening hours | plain code |
+| Write a Diwali offer message for WhatsApp | one LLM call |
+| Handle a complaint: check the order, suggest a fix, notify the owner | agent |
 
-| Job | Type |
-|---|---|
-| Explain strong password rules | One LLM call |
-| Recommend password length | One LLM call |
-| Explain phishing attacks | One LLM call |
-| Generate a password using secure random code | Plain code |
-| Check password strength using predefined rules | Plain code |
-| Generate, evaluate and explain a password using tools | Agent |
-
-## Key Learnings
-
-- A chatbot answers questions, while an agent can decide steps and use tools.
-- LangChain connects prompts, LLMs and output parsers.
-- Memory helps the assistant remember previous conversations.
-- CSV testing helps measure response quality.
-- Temperature affects the creativity and consistency of responses.
+## Key learnings
+- A chatbot talks; an agent decides steps and uses tools in a loop (think, act, observe).
+- Known steps = plain code; one-off text = one LLM call; unknown steps + tools = agent.
+- A test file with `must_include` makes prompt changes measurable.
 
 ## Before Day 4
-
-Prepare two Python functions with type hints and docstrings:
-
-1. `generate_password()` – Generates a random password using Python's secure random module.
-2. `check_password_strength()` – Checks password length, uppercase, lowercase, numbers and special characters.
-
-These functions can become tools for the Secure Password Assistant on Day 4.
+Two business functions with type hints and docstrings that will become the agent's tools.
+Starter versions are in `tools.py`: `get_price(item)` and `check_availability(item)`.
