@@ -1,0 +1,14 @@
+message,expected_intent
+hi,greeting
+Good morning!,greeting
+How much is a mango shake?,faq
+Do you deliver to my house?,faq
+Do you sell pizza?,faq
+"2 mango shakes for pickup please, I'm Ravi 9876543210",order
+can you make 25 glasses of orange by tomorrow evening?,order
+Anna rendu mango shake kavali pickup,order
+Mee shop timings enti?,faq
+my juice was warm and the delivery was late,complaint
+The mango shake you sent was sour. I want a replacement,complaint
+What is the capital of France?,other
+Tell me a joke,other
