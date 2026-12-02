@@ -1,6 +1,0 @@
-customer_name,request_type,account_type,password_length,uppercase,lowercase,numbers,symbols,strength_result,notes
-Ananya,password_generation,email,16,True,True,True,True,strong,Generated a password locally; actual password is not stored
-Rahul,password_strength_check,social_media,10,True,True,True,False,moderate,Suggested adding symbols and using a longer password
-Priya,security_tips,banking,0,False,False,False,False,not_checked,Recommended unique password and MFA
-Kiran,password_strength_check,college_portal,8,False,True,True,False,weak,Recommended a longer passphrase with mixed character types
-Meera,security_tips,shopping,0,False,False,False,False,not_checked,Explained phishing awareness and password manager use

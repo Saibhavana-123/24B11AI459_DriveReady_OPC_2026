@@ -1,0 +1,10 @@
+question,must_include,should_log
+"Hi, I'm Ravi, phone 9876543210. 2 mango shakes for pickup please.",180,yes
+"I'm Anil, 9876501234. I want 3 donuts for pickup.",menu,no
+I want 1 orange juice for pickup.,phone,no
+"Name Sita, 9876512345. I want 0 glasses of orange juice, pickup.",1,no
+"Kiran, 9876543211. 2 watermelon juice, delivery 5 km away.",km,no
+"Meena, 9988776655. 1 cold coffee delivery, 2 km.",110,yes
+How much is a cold coffee?,80,no
+Are you open now?,10:30,no
+
