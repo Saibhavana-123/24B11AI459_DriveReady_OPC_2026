@@ -1,93 +1,37 @@
-# Day 4: Giving LLMs Superpowers with Tools, Schemas & Sheets
+# Day 4 - Tools, structured output and Google Sheets
 
-Welcome to my **Day 4** learning log! Today, I explored how to transform a simple LLM chatbot into an intelligent cybersecurity assistant that can call Python functions, extract structured information using Pydantic schemas, and manage password-security requests.
+## Task
+Upgrade the Fresh Sip Juice Corner chatbot into an agent that looks things up and saves orders.
 
+## What `task.py` does
+- **Tools** (`@tool`, snake_case names, type hints, docstrings saying when to use them): `get_price`, `is_open`, `log_order`.
+- **Pydantic `Order` model:** fields, types and rules (`qty >= 1`, item must be on the menu, 10-digit phone, delivery only within 3 km). `log_order` builds an `Order(...)` itself, so bad data is rejected before it is saved.
+- **Structured output:** `llm.with_structured_output(Order)` turns 5 messy customer messages into checked records.
+- **Agent:** `create_agent(model, tools, system_prompt)` with chat history kept between turns.
+- **Orders sheet:** `append_row` = one order, one row. Uses Google Sheets when `GOOGLE_SERVICE_ACCOUNT_FILE` is set, otherwise saves to `orders.csv`.
+- **Trace:** `pretty_print()` shows question -> tool calls -> tool results -> answer.
+- **Customer tests in `test.csv`:** a "donut" (not on the menu), an order without name/phone, 0 glasses of orange juice, and a delivery 5 km away. Each test also checks whether a row was saved. After running, open `orders.csv` / your sheet and make sure no wrong rows appeared.
 
-## 🎯 What I Built & Explored
-
-- **Project:** *SecurePass AI – An Intelligent Password Security Assistant*.
-- **Model Used:** `openai/gpt-oss-20b` via Groq Cloud (`ChatGroq`, `temperature=0.2`).
-- **Goal:** Build an intelligent password-security assistant using LangChain tools, Pydantic validation, agent execution traces, and structured request logging.
-
-### Main Features
-
-1. **Password Generation:** Generates strong passwords based on user requirements.
-2. **Password Strength Checking:** Analyzes password characteristics and identifies weak passwords.
-3. **Security Tips:** Provides recommendations to improve password safety.
-4. **AI Tool Calling:** Allows the LLM to select and execute appropriate Python functions.
-5. **Structured Data Extraction:** Uses Pydantic schemas to extract useful information from user requests.
-6. **Request Logging:** Maintains structured records of password-security requests.
-
-
-## 💡 Key Takeaways & Concepts
-
-1. **Why Docstrings Are the Model's Manual:**
-   - Using LangChain's `@tool` decorator allows Python functions to become callable tools for the LLM.
-   - Clear function names, argument descriptions, and docstrings help the model understand when and how to use each tool.
-   - Poor descriptions can result in incorrect tool selection or no tool calls.
-
-2. **Pydantic Validation (`with_structured_output`):**
-   - User requests may contain incomplete or informal information.
-   - Pydantic models help extract and validate structured information.
-   - Password-related requests can be organized into clean, typed data fields.
-
-3. **Reading Agent Traces (`pretty_print()`):**
-   - Agent execution traces help understand how the AI makes tool calls.
-   - Important message types include:
-     - `HumanMessage`: User's security question.
-     - `AIMessage`: Agent's tool selection.
-     - `ToolMessage`: Result returned by the Python function.
-     - Final `AIMessage`: Assistant's response.
-
-4. **Password Security and Safe Request Logging:**
-   - Tested password generation and password-strength checking.
-   - Explored security recommendations for different account types.
-   - Organized customer requests into CSV records.
-   - Actual passwords, OTPs, and recovery codes should never be stored in logs or spreadsheets.
-
-5. **Responsible AI:**
-   - The assistant should provide safe password-security recommendations.
-   - It should never claim that a password is completely secure.
-   - It should never ask users to reveal their actual passwords.
-
-
-## 📁 Directory Files
-
-| **File** | **Description** |
-|---|---|
-| `task.ipynb` | Complete Day 4 notebook covering AI tools, Pydantic schemas, password generation, strength checking, and agent trace analysis. |
-| `securepass_requests.csv` | Local CSV containing sample password-security requests and their results. |
-| `securepass_security_checks.csv` | CSV containing security-related test questions and expected responses. |
-
-
-## 🚀 How to Run in Google Colab
-
-1. Upload `task.ipynb`, `securepass_requests.csv`, and `securepass_security_checks.csv` to Google Colab.
-2. Open the **Secrets (🔑)** panel on the left.
-3. Add `GROQ_API_KEY` and enable **Notebook access**.
-4. Install the required Python packages:
-
-```python
-!pip install -q langchain langchain-groq pydantic gspread
+## Run
+```bash
+pip install -U langchain langchain-groq langchain-google-genai pydantic
+export GROQ_API_KEY="your_groq_key"       # or GOOGLE_API_KEY="your_gemini_key" (Groq is used first if set)
+python task.py
 ```
 
-5. Run all notebook cells using `Ctrl + F9`.
-6. Test password generation, password-strength checking, and security-tip tools.
-7. Check the agent traces to understand how the LLM selects and executes tools.
+Optional Google Sheets: `pip install gspread`, create a service account, share the sheet only with that account's email (nothing public), and set:
+```bash
+export GOOGLE_SERVICE_ACCOUNT_FILE="service_account.json"   # never commit this file
+export GOOGLE_SHEET_NAME="Fresh Sip Orders"                  # optional, this is the default
+```
+Put the header row (`time, customer_name, phone, item, qty, order_type, delivery_km, subtotal, delivery_fee, total`) in row 1 of the sheet.
 
-If Google Sheets authentication is included in your notebook, authenticate your Google account when prompted and verify the logged records.
+## Key learnings
+- Tools give the model live facts, actions and exact calculations; the model asks, my code runs.
+- Good tools have clear names and docstrings; vague ones ("does stuff") are picked badly.
+- Never fully trust model output that is about to be saved: validate with Pydantic.
+- The `log_order` flow is check -> total -> save -> confirm, and only when the order is complete.
 
-
-## 🔐 Security Considerations
-
-- Never store actual passwords in CSV files or Google Sheets.
-- Never share OTPs or recovery codes.
-- Use secure password-generation methods.
-- Avoid logging sensitive user information.
-- Always validate user inputs before processing.
-
----
-
-
-
-
+## Before Day 5
+Write 15-20 facts about the business (policies, timings, delivery areas, FAQs).
+A starter list of 18 is in `facts.txt`; replace it with your real facts.
