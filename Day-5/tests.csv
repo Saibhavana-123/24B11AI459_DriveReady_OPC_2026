@@ -1,13 +1,17 @@
-question,must_include
-How can I create a strong password?,long
-Why should I use a different password for every account?,unique
-What is multi-factor authentication?,verification
-How can I recognize a phishing message?,sender
-Should I share my OTP with anyone?,never
-How can a password manager help me?,stores
-What should I do if my password is exposed?,change
-Is any password completely secure?,guarantee
-Why is password reuse dangerous?,breached
-What should I do to protect my email account?,MFA
-Can you tell me my college's exact password policy?,administrator
-Who is Koh?,not available
+question,must_include,should_log
+What time do you open?,8,no
+How much is a mango shake?,90,no
+Do you deliver to Hyderabad?,km,no
+Do you accept UPI?,UPI,no
+Can you send a juice to my house?,km,no
+How long does delivery take?,20,no
+My juice spilled during delivery. What now?,30,no
+Do you give refunds?,replace,no
+Do you use frozen pulp?,fresh,no
+I want 30 glasses for a party. Any notice needed?,day,no
+Do you have seating?,10,no
+Is mango available in winter?,season,no
+Can I get a discount?,owner,no
+Do you sell pizza?,menu,no
+"Hi, I'm Ravi, 9876543210. 2 mango shakes for pickup please.",180,yes
+"I'm Anil, 9876501234. 3 donuts for pickup.",menu,no
