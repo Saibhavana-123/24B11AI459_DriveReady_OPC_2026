@@ -1,0 +1,15 @@
+openai
+langchain
+langchain-groq
+langchain-google-genai
+langchain-community
+langgraph
+chromadb
+pydantic
+python-dotenv
+gspread
+pymupdf
+sentence-transformers
+faiss-cpu
+numpy
+wikipedia
